@@ -80,3 +80,9 @@ test("Typed follow-ups after the next week suggestion", () => {
   const tomorrow = scheduleReply("when are they open tomorrow", [...history, question], now);
   assert.match(tomorrow, /Monday, Dec 21.*7:00 AM – 10:00 PM.*9:30 AM – 1:30 PM/);
 });
+
+test("AJ keeps swim and SRC times separate on named dates", () => {
+  const now = snapshot(new Date("2026-12-20T18:00Z"));
+  for (const q of ["Can I swim at noon on January 4 2027?", "What are Coppola Pool hours on January 4, 2027?"])
+    assert.match(scheduleReply(q, [], now), /SRC: 7:00 AM – 6:00 PM. Coppola Pool: 9:30 AM – 1:30 PM/);
+});
