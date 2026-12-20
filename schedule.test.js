@@ -106,3 +106,22 @@ test("Typed schedule questions go to OpenRouter before local fallback", async t 
   assert.equal(data.source, "openrouter");
   assert.match(data.answer, /Jan 4 at 9:30 AM/);
 });
+
+test("AJ handles clock, month remainder, ordinal and inclusive range after next week", () => {
+  const now = snapshot(new Date("2026-12-20T18:00Z"));
+  const previous = ["What are the hours next week?"];
+  function ask(q) {
+    const answer = scheduleReply(q, previous.slice(-3), now);
+    previous.push(q);
+    return answer;
+  }
+  assert.match(ask("what time is it"), /1:00 PM Eastern/);
+  const dec = ask("what is the scheudle for the rest of decmeber");
+  assert.match(dec, /Dec 20/);
+  assert.match(dec, /Dec 24 – Dec 31 — SRC and pool: Closed/);
+  assert.match(ask("what aobut he 28th"), /Dec 28, 2026.*Closed.*Closed/);
+  const jan = ask("what is the scheudle for january 3rd through 23rd");
+  assert.match(jan, /Jan 3 — SRC and pool: Closed/);
+  assert.match(jan, /Jan 23 — SRC: 9:00 AM – 5:00 PM, pool: 2:00 PM – 5:00 PM/);
+  assert.doesNotMatch(jan, /Dec|Jan 24/);
+});

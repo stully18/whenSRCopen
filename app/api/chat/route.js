@@ -1,4 +1,4 @@
-import { snapshot, dailyReply, quick, scheduleReply, fallback, range, add } from "../../../lib/hours.js";
+import { calendarIntent, calendarAnswer, snapshot, dailyReply, quick, scheduleReply, fallback, range, add } from "../../../lib/hours.js";
 import { schedule, phone, zone } from "../../../lib/schedule.js";
 
 // Best effort per warm server instance. Vercel sets the forwarded IP.
@@ -54,6 +54,7 @@ export async function POST(req) {
     const d = add(now.day, i);
     return [d, range("SRC", d), range("pool", d)];
   });
+  const explicit = calendarIntent(question, previous, now);
   const system = `You are AJ, a friendly casual Rider University hours assistant. The server renders your selection as a friendly answer of 1–3 sentences.
 Only answer SRC (Student Recreation Center) and Coppola Pool recreational swim hours, status and closures from this context. Always name the facility when ambiguous. They operate independently.
 Never invent hours. For uncovered dates say the schedule doesn't cover that date and give this contact advice: ${redirect}
@@ -64,6 +65,8 @@ Weekly arrays start Sunday, end Saturday. null means closed. Inclusive exception
 ${JSON.stringify(schedule)}
 Date, SRC, pool: ${JSON.stringify(upcoming)}
 Output ONLY one selector for the server. Never output hours or prose.
+For the current campus clock time return TIME. For any date interval return RANGE YYYY-MM-DD YYYY-MM-DD inclusive. The rest of a month includes today through its last day. WEEK is only for next week. The latest question supersedes earlier questions.
+Calendar constraints extracted from the latest request: ${explicit || "none"}.
 For a single day or swim availability at a time, return its Eastern date YYYY-MM-DD (today if unspecified).
 Resolve typos and follow-ups using previous questions. If the last question was about next week and that week includes a holiday closure, "open again" means BREAK. Tomorrow always means ${add(now.day, 1)}.
 For current status return NOW. For next week return WEEK. For holiday reopening return BREAK.
@@ -91,7 +94,10 @@ Return UNKNOWN for an invalid or unclear date. For off-topic requests return RED
       const choice = (await res.json()).choices?.[0];
       const answer = choice?.message?.content?.trim();
       if (answer && choice.finish_reason !== "length") {
-        if (/^\d{4}-\d{2}-\d{2}$/.test(answer) || answer === "UNKNOWN")
+        if (explicit && explicit !== answer) return backup();
+        const calendar = calendarAnswer(answer, now);
+        if (calendar) return modelReply(calendar);
+        if (answer === "UNKNOWN")
           return modelReply(dailyReply(answer));
         if (answer === "WEEK") return modelReply(quick(3, now));
         if (answer === "BREAK") return modelReply(quick(4, now));

@@ -29,7 +29,11 @@ function Chat() {
     [busy, setBusy] = useState(false);
   const box = useRef();
   useEffect(() => {
-    box.current.scrollTop = box.current.scrollHeight;
+    const panel = box.current;
+    const last = panel.lastElementChild;
+    panel.scrollTop = log.length && last.scrollHeight > panel.clientHeight
+      ? panel.scrollTop + last.getBoundingClientRect().top - panel.getBoundingClientRect().top
+      : panel.scrollHeight;
   }, [log]);
   async function ask(question, preset = false) {
     if (!question || busy) return;
