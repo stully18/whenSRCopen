@@ -1,4 +1,4 @@
-import { snapshot, fallback, range, add } from "../../../lib/hours.js";
+import { snapshot, scheduleReply, fallback, range, add } from "../../../lib/hours.js";
 import { schedule, phone, zone } from "../../../lib/schedule.js";
 
 // Best effort per warm server instance. Vercel sets the forwarded IP.
@@ -40,7 +40,9 @@ export async function POST(req) {
     return reply(fallback(now.day), 429);
   if (/membership|guest pass|pricing|how much|cost|fees?\b/i.test(question))
     return reply("That’s above my pay grade! " + redirect);
-  const key = process.env.OPENROUTER_API_KEY;
+  const direct = scheduleReply(question, previous, now);
+  if (direct) return reply(direct);
+  const key = process.env.OPENROUTER_API_KEY?.trim();
   if (!key) return reply(fallback(now.day));
   const upcoming = Array.from({ length: 15 }, (_, i) => {
     const d = add(now.day, i);
@@ -65,7 +67,8 @@ Date, SRC, pool: ${JSON.stringify(upcoming)}`;
       body: JSON.stringify({
         model: "openrouter/free",
         temperature: 0.2,
-        max_tokens: 180,
+        max_tokens: 256,
+        reasoning: { enabled: false },
         messages: [
           { role: "system", content: system },
           { role: "user", content: JSON.stringify({ previous, question }) },
@@ -77,7 +80,10 @@ Date, SRC, pool: ${JSON.stringify(upcoming)}`;
       const choice = (await res.json()).choices?.[0];
       const answer = choice?.message?.content?.trim();
       if (answer && choice.finish_reason !== "length") return reply(answer);
-    }
-  } catch {}
+      console.warn("AJ incomplete response", choice?.finish_reason);
+    } else console.warn("AJ provider status", res.status);
+  } catch (error) {
+    console.warn("AJ provider request failed", error.name);
+  }
   return reply(fallback(now.day));
 }

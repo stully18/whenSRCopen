@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { snapshot, range, quick, add } from "./lib/hours.js";
+import { snapshot, range, quick, add, scheduleReply } from "./lib/hours.js";
 import { POST } from "./app/api/chat/route.js";
 const holiday = "Opens Monday, Jan 4 at 7:00 AM";
 const poolHoliday = "Opens Monday, Jan 4 at 9:30 AM";
@@ -51,7 +51,7 @@ test("AJ validation, provider quota fallback, redirects and throttling", async (
   );
   for (let i = 0; i < 5; i++)
     assert.match(
-      (await (await ask("tomorrow?")).json()).answer,
+      (await (await ask("What are the weekend swim times?")).json()).answer,
       /Coppola Pool/,
     );
   assert.equal((await ask("today?")).status, 429);
@@ -68,4 +68,15 @@ test("Pool holiday closure covers every day and AJ gives the correct reopening",
   }
   assert.match(quick(4, snapshot(new Date("2026-12-28T15:00Z"))),
     /Coppola Pool reopens Monday, Jan 4 at 9:30 AM/);
+});
+
+test("Typed follow-ups after the next week suggestion", () => {
+  const now = snapshot(new Date("2026-12-20T18:00Z"));
+  const history = ["What are the hours next week?"];
+  const question = "we nis the pool and src open again";
+  const answer = scheduleReply(question, history, now);
+  assert.match(answer, /SRC reopens Monday, Jan 4 at 7:00 AM/);
+  assert.match(answer, /Pool reopens Monday, Jan 4 at 9:30 AM/);
+  const tomorrow = scheduleReply("when are they open tomorrow", [...history, question], now);
+  assert.match(tomorrow, /Monday, Dec 21.*7:00 AM – 10:00 PM.*9:30 AM – 1:30 PM/);
 });
