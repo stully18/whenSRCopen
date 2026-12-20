@@ -125,3 +125,28 @@ test("AJ handles clock, month remainder, ordinal and inclusive range after next 
   assert.match(jan, /Jan 23 — SRC: 9:00 AM – 5:00 PM, pool: 2:00 PM – 5:00 PM/);
   assert.doesNotMatch(jan, /Dec|Jan 24/);
 });
+
+test("AJ answers the three follow-ups even if the model returns prose", async t => {
+  const now = snapshot(new Date("2026-12-20T18:50:00Z"));
+  const questions = ["ca i call the src tonight at 9", "what is your name", "is src open right now"];
+  const previous = ["When do you close today?", "when is src open frorm december 23rdto januarty 5th", "how much is msmebrship"];
+  const offline = questions.map(q => scheduleReply(q, previous, now));
+  assert.match(offline[0], /closed at 9:00 PM.*7:00 PM.*609-896-7716/);
+  assert.match(offline[1], /I’m AJ/);
+  assert.match(offline[2], /SRC: Open now.*7:00 PM.*Pool: Closed.*2:00 PM/);
+  process.env.OPENROUTER_API_KEY = "test";
+  const replies = ["Here is my answer", '{"selector":"name"}', "**now**."];
+  const mock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ choices: [{ finish_reason: "stop", message: { content: replies.shift() } }] }));
+  for (const [i, question] of questions.entries()) {
+    const result = await POST(new Request("http://localhost/api/chat", {
+      method: "POST", headers: { "x-forwarded-for": "192.0.2.46" },
+      body: JSON.stringify({ question, previous: previous.slice(-3) }),
+    }));
+    const data = await result.json();
+    assert.equal(data.source, i === 0 ? "schedule" : "openrouter");
+    assert.match(data.answer, [/9:00 PM/, /I’m AJ/, /SRC: .*Coppola Pool:/][i]);
+    previous.push(question);
+  }
+  assert.equal(mock.mock.callCount(), 3);
+});
