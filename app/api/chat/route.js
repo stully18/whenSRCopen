@@ -30,6 +30,10 @@ export async function POST(req) {
     ? "Give the SRC a call now at " + phone + "."
     : "The SRC " + now.SRC.detail.toLowerCase() + ". Call " + phone + " then.";
   const reply = (answer, status = 200) => Response.json({ answer }, { status });
+  if (/membership|guest pass|pricing|how much|cost|fees?\b/i.test(question))
+    return reply("That’s above my pay grade! " + redirect);
+  const direct = scheduleReply(question, previous, now);
+  if (direct) return reply(direct);
   if (
     limited(
       req.headers.get("x-vercel-forwarded-for") ||
@@ -37,11 +41,7 @@ export async function POST(req) {
         "local",
     )
   )
-    return reply(fallback(now.day), 429);
-  if (/membership|guest pass|pricing|how much|cost|fees?\b/i.test(question))
-    return reply("That’s above my pay grade! " + redirect);
-  const direct = scheduleReply(question, previous, now);
-  if (direct) return reply(direct);
+    return reply("Message limit reached. Try again in a minute or call " + phone + ".", 429);
   const key = process.env.OPENROUTER_API_KEY?.trim();
   if (!key) return reply(fallback(now.day));
   const upcoming = Array.from({ length: 15 }, (_, i) => {

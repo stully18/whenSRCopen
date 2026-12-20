@@ -19,7 +19,7 @@ import {
   label,
   add,
   questions,
-  quick,
+  scheduleReply,
   fallback,
 } from "../lib/hours";
 import { phone, winter } from "../lib/schedule";
@@ -31,21 +31,22 @@ function Chat() {
   useEffect(() => {
     box.current.scrollTop = box.current.scrollHeight;
   }, [log]);
-  async function ask(question, index) {
+  async function ask(question) {
     if (!question || busy) return;
     const now = snapshot(new Date());
     setBusy(true);
     setLog([...log, question]);
     let answer;
     try {
-      if (index !== undefined) answer = quick(index, now);
-      else {
+      const previous = log.filter((_, i) => i % 2 === 0).slice(-3);
+      answer = scheduleReply(question, previous, now);
+      if (!answer) {
         const result = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             question,
-            previous: log.filter((_, i) => i % 2 === 0).slice(-3),
+            previous,
           }),
           signal: AbortSignal.timeout(15000),
         });
@@ -67,8 +68,8 @@ function Chat() {
       <div ref={box} className="messages" aria-live="polite">
         <p>Hey! I’m AJ 👋 What can I help you with?</p>
         {!log.length &&
-          questions.map((q, i) => (
-            <button className="question" key={q} onClick={() => ask(q, i)}>
+          questions.map((q) => (
+            <button className="question" key={q} onClick={() => ask(q)}>
               {q}
               <ChevronRight size={16} />
             </button>

@@ -49,13 +49,14 @@ test("AJ validation, provider quota fallback, redirects and throttling", async (
     (await (await ask("guest passes")).json()).answer,
     /609-896-7716/,
   );
-  for (let i = 0; i < 5; i++)
+  for (let i = 0; i < 6; i++)
     assert.match(
       (await (await ask("What are the weekend swim times?")).json()).answer,
       /Coppola Pool/,
     );
-  assert.equal((await ask("today?")).status, 429);
-  assert.equal(mock.mock.callCount(), 5);
+  assert.equal((await ask("What are the weekend swim times?")).status, 429);
+  assert.equal((await ask("when are they open tomorrow")).status, 200);
+  assert.equal(mock.mock.callCount(), 6);
   assert.equal(
     JSON.parse(mock.mock.calls[0].arguments[1].body).model,
     "openrouter/free",

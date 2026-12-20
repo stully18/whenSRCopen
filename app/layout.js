@@ -8,7 +8,7 @@ export const metadata = {
 };
 export default function Layout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" data-release={process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7)}>
       <body>{children}</body>
     </html>
   );
