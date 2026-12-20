@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { snapshot, range, quick } from "./lib/hours.js";
+import { POST } from "./app/api/chat/route.js";
+const holiday = "Opens Monday, Jan 4 at 7:00 AM";
+for (const [time, src, pool] of [
+  ["2026-12-20T18:00", "Closes 7:00 PM"],
+  ["2026-12-25T12:00", holiday, "Opens Sunday, Dec 27 at 2:00 PM"],
+  ["2026-12-28T10:00", holiday, "Closes 1:30 PM"],
+  [
+    "2027-01-09T12:00",
+    "Opens Monday, Jan 11 at 7:00 AM",
+    "Opens today at 2:00 PM",
+  ],
+  ["2027-01-23T10:00", "Closes 5:00 PM"],
+  ["2027-01-02T14:00", holiday, "Closes 5:00 PM"],
+  ["2026-12-20T19:00", "Opens Monday, Dec 21 at 7:00 AM"],
+])
+  test(time, () => {
+    const now = snapshot(new Date(time + "-05:00"));
+    for (const [key, detail] of Object.entries({ SRC: src, pool }))
+      if (detail)
+        assert.deepEqual(now[key], {
+          open: detail.startsWith("Closes"),
+          detail,
+        });
+    if (time.startsWith("2026-12-28"))
+      assert.equal(range("pool", now.day), "9:30 AM – 1:30 PM");
+    if (time.startsWith("2027-01-09"))
+      assert.equal(range("pool", now.day), "2:00 PM – 5:00 PM");
+    for (let i = 0; i < 5; i++) assert.ok(quick(i, now));
+  });
+test("AJ validation, provider quota fallback, redirects and throttling", async (t) => {
+  process.env.OPENROUTER_API_KEY = "test";
+  const mock = t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 429 }),
+  );
+  const ask = (question) =>
+    POST(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        body: JSON.stringify({ question }),
+      }),
+    );
+  assert.equal((await ask("x".repeat(321))).status, 400);
+  assert.match(
+    (await (await ask("guest passes")).json()).answer,
+    /609-896-7716/,
+  );
+  for (let i = 0; i < 5; i++)
+    assert.match(
+      (await (await ask("tomorrow?")).json()).answer,
+      /Coppola Pool/,
+    );
+  assert.equal((await ask("today?")).status, 429);
+  assert.equal(mock.mock.callCount(), 5);
+  assert.equal(
+    JSON.parse(mock.mock.calls[0].arguments[1].body).model,
+    "openrouter/free",
+  );
+});
