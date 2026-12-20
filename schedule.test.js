@@ -150,3 +150,25 @@ test("AJ answers the three follow-ups even if the model returns prose", async t 
   }
   assert.equal(mock.mock.callCount(), 3);
 });
+
+test("AJ retries unresolved interpretations once and renders only schedule facts", async t => {
+  process.env.OPENROUTER_API_KEY = "test";
+  const replies = ["UNKNOWN", '{"selector":"2026-12-25"}', "Open all night", "2027-01-04", "", "Open all night"];
+  const mock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ choices: [{ finish_reason: "stop", message: { content: replies.shift() } }] }));
+  const ask = async question => (await POST(new Request("http://localhost/api/chat", {
+    method: "POST", headers: { "x-forwarded-for": "192.0.2.50" },
+    body: JSON.stringify({ question, previous: ["Can I swim laps?"] }),
+  }))).json();
+  const christmas = await ask("Could I get some laps in on Christmas Day 2026?");
+  assert.match(christmas.answer, /Dec 25, 2026.*SRC: Closed.*Pool: Closed/);
+  assert.equal(mock.mock.callCount(), 2);
+  const retry = JSON.parse(mock.mock.calls[1].arguments[1].body);
+  assert.equal(retry.response_format.type, "json_object");
+  assert.deepEqual(JSON.parse(retry.messages[1].content).previous, ["Can I swim laps?"]);
+  assert.match((await ask("And the first Monday of 2027?")).answer, /Jan 4.*7:00 AM.*9:30 AM/);
+  const failed = await ask("And the following afternoon?");
+  assert.equal(failed.source, "fallback");
+  assert.doesNotMatch(failed.answer, /Open all night/);
+  assert.equal(mock.mock.callCount(), 6);
+});
