@@ -179,3 +179,28 @@ test("AJ distinguishes the visitor from the assistant", async () => {
   }));
   assert.match((await response.json()).answer, /don’t know your name/);
 });
+
+test("January 5 rolls forward from December even if AJ selects the wrong year", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-20T19:00Z") });
+  process.env.OPENROUTER_API_KEY = "test";
+  t.mock.method(globalThis, "fetch", async () => Response.json({
+    choices: [{ finish_reason: "stop", message: { content: "2026-01-05" } }],
+  }));
+  const question = "when is src poen january 5th";
+  const previous = ["When do you close today?"];
+  const response = await POST(new Request("http://localhost/api/chat", {
+    method: "POST", headers: { "x-forwarded-for": "192.0.2.51" },
+    body: JSON.stringify({ question, previous }),
+  }));
+  const { answer } = await response.json();
+  assert.match(answer, /Tuesday, Jan 5, 2027.*SRC: 7:00 AM – 6:00 PM.*7:00 AM – 11:00 AM/);
+  const now = snapshot(new Date());
+  assert.equal(scheduleReply("Jan. 5", [], now), answer);
+  assert.match(scheduleReply("January 5th, 2026", [], now), /Monday, Jan 5, 2026.*10:00 PM/);
+  for (let i = 0; i < 19; i++) {
+    const day = add("2027-01-04", i);
+    assert.equal(range("SRC", day), i % 7 < 5 ? "7:00 AM – 6:00 PM" : "Closed");
+  }
+  assert.equal(range("SRC", "2027-01-23"), "9:00 AM – 5:00 PM");
+  assert.equal(range("SRC", "2027-01-25"), "7:00 AM – 10:00 PM");
+});

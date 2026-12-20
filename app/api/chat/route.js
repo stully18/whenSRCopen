@@ -116,7 +116,7 @@ ${explicit ? "Required selector for this request: " + explicit : ""}`;
         const finish = choice?.finish_reason;
         const answer = selector(choice?.message?.content);
         const complete = !finish || finish === "stop";
-        const conflict = explicit && explicit !== answer;
+        const conflict = explicit && explicit !== answer && answer !== "REDIRECT";
         if (complete && answer && !conflict) {
           const calendar = calendarAnswer(answer, now);
           if (calendar) return modelReply(calendar);
