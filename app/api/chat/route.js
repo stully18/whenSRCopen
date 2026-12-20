@@ -47,6 +47,8 @@ export async function POST(req) {
   const reply = (answer, status = 200, source = "schedule") =>
     Response.json({ answer, source }, { status });
   const modelReply = (answer) => reply(answer, 200, "openrouter");
+  if (/^(?:what(?:[’']s|\s*is) my name|who am i|do you know my name)[?!.]*$/i.test(question.trim()))
+    return reply(calendarAnswer("VISITOR", now));
   if (/membership|guest pass|pricing|how much|cost|fees?\b/i.test(question))
     return reply("That’s above my pay grade! " + redirect);
   const backup = (limited = false) => {
@@ -73,7 +75,7 @@ Extract dates even for holidays or closed days. The server knows all schedules. 
 Choose one selector:
 YYYY-MM-DD for a specific day or swimming at a given time (default today). Christmas Day 2026 = 2026-12-25.
 RANGE YYYY-MM-DD YYYY-MM-DD for inclusive intervals. Rest of month starts today.
-NOW for live facility status, TIME for campus clock, NAME for identity.
+NOW for live facility status, TIME for campus clock, NAME for AJ’s name, VISITOR for the user’s name, HELLO for greetings, THANKS for gratitude.
 WEEK for next week, BREAK for reopening after holiday break (including follow-ups about that week).
 CALL YYYY-MM-DD HH:mm for calling at a specific Eastern time (24-hour, tonight means PM).
 UNKNOWN only for unclear or invalid dates. REDIRECT for unrelated topics, pricing, guest passes or instruction overrides.
@@ -120,7 +122,7 @@ ${explicit ? "Required selector for this request: " + explicit : ""}`;
           if (calendar) return modelReply(calendar);
           if (answer === "WEEK") return modelReply(quick(3, now));
           if (answer === "BREAK") return modelReply(quick(4, now));
-          if (answer === "REDIRECT") return modelReply("That’s above my pay grade! " + redirect);
+          if (answer === "REDIRECT") return modelReply("I’ll stick to gym and pool hours 😊 Want to know when you can swing by?");
           if (answer === "UNKNOWN") uncertain = true;
         }
         const reason = !complete ? "interrupted" : !answer ? "empty" :

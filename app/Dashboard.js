@@ -1,4 +1,5 @@
 "use client";
+import AjReply from "./AjReply";
 import { useEffect, useState, useRef } from "react";
 import {
   Phone,
@@ -72,7 +73,7 @@ function Chat() {
         </div>
       </div>
       <div ref={box} className="messages" aria-live="polite">
-        <p>Hey! I’m AJ 👋 What can I help you with?</p>
+        <p>Hey, I’m AJ 👋 Planning a workout or a swim? Ask me when to swing by!</p>
         {!log.length &&
           questions.map((q) => (
             <button className="question" key={q} onClick={() => ask(q, true)}>
@@ -81,11 +82,9 @@ function Chat() {
             </button>
           ))}
         {log.map((m, i) => (
-          <p className={i % 2 ? "" : "mine"} key={i}>
-            {m}
-          </p>
+          i % 2 ? <AjReply key={i} text={m} /> : <p className="mine" key={i}>{m}</p>
         ))}
-        {busy && <p>Checking the schedule…</p>}
+        {busy && <p>Let me check…</p>}
       </div>
       {!!log.length && (
         <button className="reset" disabled={busy} onClick={() => setLog([])}>
@@ -116,6 +115,12 @@ function Chat() {
 }
 
 export default function Dashboard({ initial, children }) {
+  const [chatVisible, setChatVisible] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setChatVisible(entry.isIntersecting));
+    observer.observe(document.getElementById("aj"));
+    return () => observer.disconnect();
+  }, []);
   const [now, setNow] = useState(initial),
     [breakView, toggle] = useState(false);
   useEffect(() => {
@@ -239,9 +244,9 @@ export default function Dashboard({ initial, children }) {
           </section>
           <Chat />
         </div>
-        <a className="jump" href="#aj">
+        {!chatVisible && <a className="jump" href="#aj">
           <MessageCircleMore size={18} /> Ask AJ
-        </a>
+        </a>}
       </main>
     </>
   );

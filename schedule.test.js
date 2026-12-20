@@ -118,11 +118,11 @@ test("AJ handles clock, month remainder, ordinal and inclusive range after next 
   assert.match(ask("what time is it"), /1:00 PM Eastern/);
   const dec = ask("what is the scheudle for the rest of decmeber");
   assert.match(dec, /Dec 20/);
-  assert.match(dec, /Dec 24 – Dec 31 — SRC and pool: Closed/);
+  assert.match(dec, /Dec 24 – Dec 31 · SRC and pool: Closed/);
   assert.match(ask("what aobut he 28th"), /Dec 28, 2026.*Closed.*Closed/);
   const jan = ask("what is the scheudle for january 3rd through 23rd");
-  assert.match(jan, /Jan 3 — SRC and pool: Closed/);
-  assert.match(jan, /Jan 23 — SRC: 9:00 AM – 5:00 PM, pool: 2:00 PM – 5:00 PM/);
+  assert.match(jan, /Jan 3 · SRC and pool: Closed/);
+  assert.match(jan, /Jan 23 · SRC: 9:00 AM – 5:00 PM, pool: 2:00 PM – 5:00 PM/);
   assert.doesNotMatch(jan, /Dec|Jan 24/);
 });
 
@@ -171,4 +171,11 @@ test("AJ retries unresolved interpretations once and renders only schedule facts
   assert.equal(failed.source, "fallback");
   assert.doesNotMatch(failed.answer, /Open all night/);
   assert.equal(mock.mock.callCount(), 6);
+});
+
+test("AJ distinguishes the visitor from the assistant", async () => {
+  const response = await POST(new Request("http://localhost/api/chat", {
+    method: "POST", body: JSON.stringify({ question: "what is my name", previous: ["what is your name"] }),
+  }));
+  assert.match((await response.json()).answer, /don’t know your name/);
 });
