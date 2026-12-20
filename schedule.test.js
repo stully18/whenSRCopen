@@ -87,3 +87,22 @@ test("AJ keeps swim and SRC times separate on named dates", () => {
   for (const q of ["Can I swim at noon on January 4 2027?", "What are Coppola Pool hours on January 4, 2027?"])
     assert.match(scheduleReply(q, [], now), /SRC: 7:00 AM – 6:00 PM. Coppola Pool: 9:30 AM – 1:30 PM/);
 });
+
+test("Typed schedule questions go to OpenRouter before local fallback", async t => {
+  process.env.OPENROUTER_API_KEY = "test";
+  const mock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ choices: [{ message: { content: "BREAK" } }] }),
+  );
+  const response = await POST(new Request("http://localhost/api/chat", {
+    method: "POST",
+    headers: { "x-forwarded-for": "192.0.2.45" },
+    body: JSON.stringify({
+      question: "we nis the pool and src open again",
+      previous: ["What are the hours next week?"],
+    }),
+  }));
+  const data = await response.json();
+  assert.equal(mock.mock.callCount(), 1);
+  assert.equal(data.source, "openrouter");
+  assert.match(data.answer, /Jan 4 at 9:30 AM/);
+});

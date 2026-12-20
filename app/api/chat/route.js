@@ -29,11 +29,17 @@ export async function POST(req) {
   const redirect = now.SRC.open
     ? "Give the SRC a call now at " + phone + "."
     : "The SRC " + now.SRC.detail.toLowerCase() + ". Call " + phone + " then.";
-  const reply = (answer, status = 200) => Response.json({ answer }, { status });
+  const reply = (answer, status = 200, source = "schedule") =>
+    Response.json({ answer, source }, { status });
+  const modelReply = (answer) => reply(answer, 200, "openrouter");
   if (/membership|guest pass|pricing|how much|cost|fees?\b/i.test(question))
     return reply("That’s above my pay grade! " + redirect);
-  const direct = scheduleReply(question, previous, now);
-  if (direct) return reply(direct);
+  const backup = (limited = false) => {
+    const direct = scheduleReply(question, previous, now);
+    if (direct) return reply(direct);
+    if (limited) return reply("Message limit reached. Try again in a minute or call " + phone + ".", 429);
+    return reply(fallback(now.day), 200, "fallback");
+  };
   if (
     limited(
       req.headers.get("x-vercel-forwarded-for") ||
@@ -41,9 +47,9 @@ export async function POST(req) {
         "local",
     )
   )
-    return reply("Message limit reached. Try again in a minute or call " + phone + ".", 429);
+    return backup(true);
   const key = process.env.OPENROUTER_API_KEY?.trim();
-  if (!key) return reply(fallback(now.day));
+  if (!key) return backup();
   const upcoming = Array.from({ length: 15 }, (_, i) => {
     const d = add(now.day, i);
     return [d, range("SRC", d), range("pool", d)];
@@ -59,6 +65,7 @@ ${JSON.stringify(schedule)}
 Date, SRC, pool: ${JSON.stringify(upcoming)}
 Output ONLY one selector for the server. Never output hours or prose.
 For a single day or swim availability at a time, return its Eastern date YYYY-MM-DD (today if unspecified).
+Resolve typos and follow-ups using previous questions. If the last question was about next week and that week includes a holiday closure, "open again" means BREAK. Tomorrow always means ${add(now.day, 1)}.
 For current status return NOW. For next week return WEEK. For holiday reopening return BREAK.
 Return UNKNOWN for an invalid or unclear date. For off-topic requests return REDIRECT.`;
   try {
@@ -85,13 +92,13 @@ Return UNKNOWN for an invalid or unclear date. For off-topic requests return RED
       const answer = choice?.message?.content?.trim();
       if (answer && choice.finish_reason !== "length") {
         if (/^\d{4}-\d{2}-\d{2}$/.test(answer) || answer === "UNKNOWN")
-          return reply(dailyReply(answer));
-        if (answer === "WEEK") return reply(quick(3, now));
-        if (answer === "BREAK") return reply(quick(4, now));
-        if (answer === "REDIRECT") return reply("That’s above my pay grade! " + redirect);
+          return modelReply(dailyReply(answer));
+        if (answer === "WEEK") return modelReply(quick(3, now));
+        if (answer === "BREAK") return modelReply(quick(4, now));
+        if (answer === "REDIRECT") return modelReply("That’s above my pay grade! " + redirect);
         if (answer === "NOW") {
           const state = (s) => (s.open ? "Open now" : "Closed") + " — " + s.detail;
-          return reply("SRC: " + state(now.SRC) + ". Coppola Pool: " + state(now.pool) + ".");
+          return modelReply("SRC: " + state(now.SRC) + ". Coppola Pool: " + state(now.pool) + ".");
         }
       }
       console.warn("AJ incomplete response", choice?.finish_reason);
@@ -99,5 +106,5 @@ Return UNKNOWN for an invalid or unclear date. For off-topic requests return RED
   } catch (error) {
     console.warn("AJ provider request failed", error.name);
   }
-  return reply(fallback(now.day));
+  return backup();
 }

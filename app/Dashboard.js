@@ -31,15 +31,15 @@ function Chat() {
   useEffect(() => {
     box.current.scrollTop = box.current.scrollHeight;
   }, [log]);
-  async function ask(question) {
+  async function ask(question, preset = false) {
     if (!question || busy) return;
     const now = snapshot(new Date());
     setBusy(true);
     setLog([...log, question]);
     let answer;
+    const previous = log.filter((_, i) => i % 2 === 0).slice(-3);
     try {
-      const previous = log.filter((_, i) => i % 2 === 0).slice(-3);
-      answer = scheduleReply(question, previous, now);
+      if (preset) answer = scheduleReply(question, previous, now);
       if (!answer) {
         const result = await fetch("/api/chat", {
           method: "POST",
@@ -52,7 +52,9 @@ function Chat() {
         });
         answer = (await result.json()).answer;
       }
-    } catch {}
+    } catch {
+      answer = scheduleReply(question, previous, now);
+    }
     setLog([...log, question, answer || fallback(now.day)]);
     setBusy(false);
   }
@@ -69,7 +71,7 @@ function Chat() {
         <p>Hey! I’m AJ 👋 What can I help you with?</p>
         {!log.length &&
           questions.map((q) => (
-            <button className="question" key={q} onClick={() => ask(q)}>
+            <button className="question" key={q} onClick={() => ask(q, true)}>
               {q}
               <ChevronRight size={16} />
             </button>
