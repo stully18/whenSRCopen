@@ -1,19 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { snapshot, range, quick } from "./lib/hours.js";
+import { snapshot, range, quick, add } from "./lib/hours.js";
 import { POST } from "./app/api/chat/route.js";
 const holiday = "Opens Monday, Jan 4 at 7:00 AM";
+const poolHoliday = "Opens Monday, Jan 4 at 9:30 AM";
 for (const [time, src, pool] of [
   ["2026-12-20T18:00", "Closes 7:00 PM"],
-  ["2026-12-25T12:00", holiday, "Opens Sunday, Dec 27 at 2:00 PM"],
-  ["2026-12-28T10:00", holiday, "Closes 1:30 PM"],
+  ["2026-12-25T12:00", holiday, poolHoliday],
+  ["2026-12-28T10:00", holiday, poolHoliday],
   [
     "2027-01-09T12:00",
     "Opens Monday, Jan 11 at 7:00 AM",
     "Opens today at 2:00 PM",
   ],
   ["2027-01-23T10:00", "Closes 5:00 PM"],
-  ["2027-01-02T14:00", holiday, "Closes 5:00 PM"],
+  ["2027-01-02T14:00", holiday, poolHoliday],
+  ["2027-01-04T09:30", "Closes 6:00 PM", "Closes 1:30 PM"],
   ["2026-12-20T19:00", "Opens Monday, Dec 21 at 7:00 AM"],
 ])
   test(time, () => {
@@ -24,8 +26,6 @@ for (const [time, src, pool] of [
           open: detail.startsWith("Closes"),
           detail,
         });
-    if (time.startsWith("2026-12-28"))
-      assert.equal(range("pool", now.day), "9:30 AM – 1:30 PM");
     if (time.startsWith("2027-01-09"))
       assert.equal(range("pool", now.day), "2:00 PM – 5:00 PM");
     for (let i = 0; i < 5; i++) assert.ok(quick(i, now));
@@ -60,4 +60,12 @@ test("AJ validation, provider quota fallback, redirects and throttling", async (
     JSON.parse(mock.mock.calls[0].arguments[1].body).model,
     "openrouter/free",
   );
+});
+
+test("Pool holiday closure covers every day and AJ gives the correct reopening", () => {
+  for (let i = 0; i < 11; i++) {
+    assert.equal(range("pool", add("2026-12-24", i)), "Closed");
+  }
+  assert.match(quick(4, snapshot(new Date("2026-12-28T15:00Z"))),
+    /Coppola Pool reopens Monday, Jan 4 at 9:30 AM/);
 });

@@ -184,7 +184,7 @@ export default function Dashboard({ initial, children }) {
             </div>
             {breakView && (
               <p>
-                Winter 2026–27 · The pool has separate holiday hours. Regular
+                Winter 2026–27 · Regular
                 SRC hours resume {label(winter[1])}.
               </p>
             )}
